@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Meteo SA6 Plus</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#0f172a">
+<link rel="icon" href="icon-192.png">
+<style>
+:root{--bg:#f1f5f9;--card:#fff;--text:#0f172a;--muted:#64748b;--line:#e2e8f0;--accent:#2563eb;--warn:#b45309}
+@media (prefers-color-scheme:dark){:root{--bg:#0b1220;--card:#131c2e;--text:#e5edf9;--muted:#8fa0ba;--line:#243049;--accent:#60a5fa;--warn:#fbbf24}}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text);font:15px/1.4 system-ui,-apple-system,Roboto,sans-serif}
+header{display:flex;justify-content:space-between;align-items:center;padding:calc(12px + env(safe-area-inset-top)) 16px 8px}
+h1{font-size:20px;margin:0}
+.muted{color:var(--muted);font-size:13px}
+.stale{color:var(--warn)}
+.hbtns{display:flex;gap:8px}
+button{font:inherit;color:var(--text);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 12px;cursor:pointer}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+button.link{border:0;background:none;color:var(--accent);padding:0;text-decoration:underline}
+main{padding:0 12px calc(24px + env(safe-area-inset-bottom));max-width:900px;margin:0 auto}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin:8px 0 12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px}
+.card .l{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.04em}
+.card .v{font-size:26px;font-weight:600;margin-top:2px}
+.card .v small{font-size:14px;font-weight:400;color:var(--muted);margin-left:2px}
+.card .s{color:var(--muted);font-size:12px;margin-top:2px}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px}
+.chips{display:flex;gap:6px;overflow-x:auto;padding-bottom:6px;scrollbar-width:none}
+.chips button{white-space:nowrap;padding:6px 12px;border-radius:999px;font-size:14px}
+.chips button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;margin:6px 0}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px}
+.chartWrap{position:relative}
+#chart svg{width:100%;display:block;touch-action:pan-y;user-select:none}
+.tip{position:absolute;top:6px;pointer-events:none;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:6px 8px;font-size:12px;box-shadow:0 2px 8px #0003;white-space:nowrap}
+.empty{color:var(--muted);text-align:center;padding:40px 0}
+.stats{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:13px;margin-top:8px;color:var(--muted)}
+.stats b{color:var(--text)}
+footer{margin-top:14px;font-size:13px;color:var(--muted);display:flex;gap:6px;flex-wrap:wrap}
+dialog{border:1px solid var(--line);border-radius:16px;background:var(--card);color:var(--text);max-width:440px;width:calc(100% - 24px);padding:18px}
+dialog::backdrop{background:#0008}
+label{display:block;margin:10px 0 2px;font-size:13px;color:var(--muted)}
+input{width:100%;font:inherit;padding:9px 10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--text)}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+hr{border:0;border-top:1px solid var(--line);margin:16px 0}
+#toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#0f172a;color:#fff;padding:10px 16px;border-radius:10px;font-size:14px;opacity:0;transition:opacity .25s;pointer-events:none;max-width:90%;z-index:9}
+#toast.show{opacity:1}
+</style>
+</head>
+<body>
+<header>
+  <div><h1>Meteo SA6 Plus</h1><div id="sub" class="muted">—</div></div>
+  <div class="hbtns">
+    <button id="btnInstall" hidden>Installa</button>
+    <button id="btnRefresh" aria-label="Aggiorna">⟳</button>
+    <button id="btnSettings" aria-label="Impostazioni">⚙</button>
+  </div>
+</header>
+<main>
+  <section id="cards" class="cards"></section>
+  <section class="panel">
+    <div class="chips" id="metricChips"></div>
+    <div class="chips" id="rangeChips"></div>
+    <div id="legend" class="legend"></div>
+    <div class="chartWrap"><div id="chart"></div><div id="tip" class="tip" hidden></div></div>
+    <div id="stats" class="stats"></div>
+  </section>
+  <footer><span id="status"></span><span>·</span><button id="driveStatus" class="link">Drive: non connesso</button></footer>
+</main>
+
+<dialog id="dlg">
+  <form method="dialog" id="form">
+    <h2 style="margin:0 0 4px;font-size:18px">Impostazioni</h2>
+    <div class="muted">La stazione deve caricare i dati su Wunderground (ID stazione e chiave API personale).</div>
+    <label for="fStation">ID stazione Wunderground</label>
+    <input id="fStation" placeholder="es. IPESARO12" autocapitalize="characters" autocomplete="off">
+    <label for="fKey">Chiave API Wunderground</label>
+    <input id="fKey" autocomplete="off" autocapitalize="off">
+    <label for="fInt">Aggiornamento ogni (minuti)</label>
+    <input id="fInt" type="number" min="1" max="60" value="10">
+    <div id="clientBox">
+      <label for="fClient">Google Client ID (per Drive)</label>
+      <input id="fClient" autocomplete="off" autocapitalize="off" placeholder="xxxx.apps.googleusercontent.com">
+    </div>
+    <div class="row">
+      <button type="button" class="primary" id="fSave">Salva</button>
+      <button type="button" id="fClose">Chiudi</button>
+    </div>
+    <hr>
+    <div class="row" style="margin-top:0">
+      <button type="button" id="fDrive">Connetti / sincronizza Drive</button>
+      <button type="button" id="fCsv">Esporta CSV</button>
+      <button type="button" id="fReset">Cancella dati locali</button>
+    </div>
+  </form>
+</dialog>
+<div id="toast"></div>
+
+<script src="config.js"></script>
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<script src="app.js"></script>
+</body>
+</html>
